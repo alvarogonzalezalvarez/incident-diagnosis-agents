@@ -15,6 +15,15 @@ You need [uv](https://docs.astral.sh/uv/) 0.14.0. No key is needed, and the test
 ./check all    # everything that CI runs
 ```
 
+## See it work
+
+```sh
+uv run show-case dev-01   # the symptom and the data of a case, without its answer
+uv run free-run           # the three cases with a scripted model: it shows the answers
+```
+
+`paid-run` calls the real model and costs money. It asks before it spends, and it does not start inside Claude Code.
+
 ## License
 
 [MIT](LICENSE)
