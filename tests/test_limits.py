@@ -194,6 +194,16 @@ def test_no_request_over_the_ceiling(tmp_path):
                 assert "last request" in last_notice(model.requests[-1])
 
 
+@pytest.mark.parametrize("limits", [Limits(ceiling=3_000_000), Limits(prompt=9_000)])
+def test_nothing_is_sent_if_not_even_the_last_request_fits(ledger, limits):
+    # A prompt of 10,000 tokens costs up to 0.00325 dollars.
+    model = FixedCounts([RIGHT], [10_000, 10_050])
+    run = diagnose(CASE, model, ledger, limits)
+    assert model.requests == []
+    assert (run.outcome, run.cost, ledger.spent) == ("no_answer", 0, 0)
+    assert run.limit
+
+
 def test_the_turn_bound_covers_the_largest_results(ledger):
     # No token is shorter than one byte, so this many bytes can never be more tokens.
     run = diagnose(CASE, FixedCounts([tools(*[logs()] * 4), RIGHT], [1_000, 1_000]), ledger)
