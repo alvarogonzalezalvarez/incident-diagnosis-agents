@@ -4,9 +4,12 @@ from helpers import logs, metrics, submit, tools
 
 from incident_lab.agent import diagnose
 from incident_lab.cards import CARDS
+from incident_lab.case import COMPONENTS, FAULTS
 from incident_lab.generator import generate
 from incident_lab.judge import judge
 from incident_lab.model import Reply, ScriptedModel
+from incident_lab.money import Ledger
+from incident_lab.site import CAPACITY
 
 CASE = generate(CARDS[0])
 
@@ -20,7 +23,7 @@ class Recorder(ScriptedModel):
         return reply
 
 
-def test_agent_loop():
+def test_agent_loop(tmp_path):
     def answer(request) -> Reply:
         results = request["messages"][3]["content"]
         logs_result = results[1]["content"].splitlines()
@@ -29,7 +32,8 @@ def test_agent_loop():
 
     calls = tools(metrics("catalog"), logs("catalog", "ERROR"))
     model = Recorder([calls, answer])
-    run = diagnose(CASE, model)
+    with Ledger(tmp_path / "ledger.jsonl") as ledger:
+        run = diagnose(CASE, model, ledger)
 
     first, second = model.requests
     # Both results come back together, in the order of the calls, in one message.
@@ -46,3 +50,32 @@ def test_agent_loop():
     verdict = judge(run.answer, CASE, run.seen)
     assert verdict.correct
     assert verdict.evidence_right
+
+
+def test_fault_rules_reach_the_agent(tmp_path):
+    model = Recorder([submit()])
+    with Ledger(tmp_path / "ledger.jsonl") as ledger:
+        diagnose(CASE, model, ledger)
+    system = model.requests[0]["system"]
+    rows = {
+        cells[0].strip("` "): [cell.strip() for cell in cells[1:]]
+        for line in system.splitlines()
+        if line.startswith("| `")
+        for cells in [line.strip("|").split("|")]
+    }
+    assert set(rows) == set(FAULTS)
+    for definition, component, example in rows.values():
+        assert definition and component
+        assert any(f"`{name}`" in example for name in COMPONENTS)
+    # One cell of each column, copied here by hand.
+    assert rows["connection_exhaustion"][0] == "A pool or connection limit is used up."
+    assert (
+        rows["expired_certificate"][1] == "The one that presents it, not the one that rejects it."
+    )
+    assert rows["bad_config"][2].endswith("`database` slows down: `cache`.")
+    # High traffic, with the data that the rule needs.
+    assert "High traffic is an incident only if it does harm." in system
+    assert "the type is `traffic_overload`" in system
+    assert "at most 1% of errors, and a p95 latency of at most 800 ms" in system
+    for component, capacity in CAPACITY.items():
+        assert f"- `{component}`: {capacity} requests/s" in system
