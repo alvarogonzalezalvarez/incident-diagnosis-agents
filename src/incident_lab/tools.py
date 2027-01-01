@@ -67,6 +67,21 @@ READ_TOOLS = (
         "latency, and use of CPU, memory, disk and connections.",
         {"component": _component(), "start": TIME, "end": TIME},
     ),
+    _tool(
+        "get_pods",
+        "The pods as they are now: state, version, restarts, last exit code and start time.",
+        {"component": _component(ANY)},
+    ),
+    _tool(
+        "list_deployments",
+        "The deployments of the last days, oldest first.",
+        {"component": _component(ANY)},
+    ),
+    _tool(
+        "list_config_changes",
+        "The configuration changes of the last days, oldest first.",
+        {"component": _component(ANY)},
+    ),
 )
 
 SUBMIT_TOOL = _tool(
@@ -169,6 +184,9 @@ def _result(lines: list[Line]) -> ToolResult:
 KINDS = {
     "search_logs": "log",
     "query_metrics": "metric",
+    "get_pods": "pod",
+    "list_deployments": "deployment",
+    "list_config_changes": "config",
 }
 
 
