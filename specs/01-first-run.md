@@ -4,7 +4,7 @@ Status: draft, waiting for the owner's approval. Protocol: `docs/experiment.md`.
 
 ## Why
 
-To have the whole path working, from a case to a judged and paid diagnosis, before investing in more cases or variants. Its last step gives the first real cost, which decides whether the plan fits in 5 dollars.
+To have the whole path working, from a case to a judged and paid diagnosis, before investing in more cases or variants. Its last step gives the first real cost, which decides whether the plan fits in 10 dollars.
 
 ## What it does
 
@@ -56,7 +56,7 @@ Each test name is a proposal for the builder to keep. All of them run without a 
 16. Before each request, the program adds what was spent, the worst case of that request without cache, and the worst case of the last request. If the sum is over the ceiling, only the last request is sent. No sequence of scripted responses, even with the largest sizes allowed, spends more than the ceiling of the run or the total. `test_no_request_over_the_ceiling`
 17. Each run records its final cost and its needed ceiling, which match a calculation by hand. `test_needed_ceiling`
 18. The ledger survives an interruption: what was sent before the program died is counted, at its worst case if the response never arrived. `test_ledger_survives_interruption`
-19. The money reserved for the held-out run cannot be spent by another command. `test_reserve_is_untouchable`
+19. The money that section 8 of the protocol reserves, for the held-out run and for B and C, cannot be spent by another command. `test_reserve_is_untouchable`
 20. `paid-run` stops before any request, and without reading the key, if `CLAUDECODE` is set or there is no interactive terminal. Otherwise it shows the model, number of runs and worst case, and continues only after a typed confirmation. `test_paid_run_guards`
 
 **Record**
@@ -77,6 +77,6 @@ After the merge, the owner runs `paid-run pilot` in their own terminal: 3 runs, 
 - [ ] Three runs ended with an answer or with a limit that has a name.
 - [ ] The ledger agrees with the usage page of the provider, with the delay that the page has.
 - [ ] The command printed the final cost and the needed ceiling of each run.
-- [ ] The table of section 8 of the protocol, calculated again with the highest needed ceiling, fits in the total. If it does not, or if a run reached $0.050, we apply that section before slice 2.
+- [ ] The table of section 8 of the protocol, calculated again with the measured data and shown to the owner, fits in the total. If it does not, or if a run reached $0.050, we apply that section before slice 2.
 
 How many diagnoses are right does not matter here: three runs say nothing about quality.

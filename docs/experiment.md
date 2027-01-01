@@ -168,19 +168,18 @@ The same 72 runs per variant as 24 cases with 3 repetitions detected 20 points 5
 
 **Model:** Claude Haiku 5.5 (`claude-haiku-5-5`), effort `medium`, adaptive thinking on. Prices on 2027-01-01, in US dollars per million tokens, for prompts up to 100,000 tokens: input 0.10, output 0.50, cache write (5 minutes) 0.125, cache read 0.01. Above 100,000 tokens every price is five times higher, so our own limit keeps each prompt below that size.
 
-**Ceiling:** 5 dollars for the whole experiment, in a local ledger. All the variants use prompt caching.
+**Ceiling:** 10 dollars for the whole experiment, in a local ledger. It is a maximum, not a target. All the variants use prompt caching.
 
 | Step | Runs | Worst case |
 | --- | --- | --- |
 | Pilot: 3 cases with A, up to $0.050 each | 3 | $0.15 |
-| First version and 2 rounds of A, B and C | 108 | $3.06 |
+| First version and 2 rounds of A | 36 | $0.54 |
 | Difficulty gate with A | 36 | $0.54 |
-| Held-out cases | 216 | $6.12 |
+| First version and 2 rounds of B and C (reserved) | 72 | $2.52 |
+| Held-out cases (reserved) | 216 | $6.12 |
 | **Total** | **363** | **$9.87** |
 
-**Open decision: this does not fit in 5 dollars.** The owner chooses a way out before approving the protocol.
-
-These figures use provisional ceilings per run: $0.015 for A and $0.035 for B and for C. They come from a calculation with assumed sizes: about 8 requests per agent, 2,000 tokens per tool result, 800 tokens written per request and 4,000 allowed. With those sizes the real spending would be about $4.84, because a ceiling must also cover worst cases that almost never happen. Repeated runs and a second adjustment of A are not in the table.
+These figures use provisional ceilings per run: $0.015 for A and $0.035 for B and for C. They come from a calculation with assumed sizes: about 8 requests per agent, 2,000 tokens per tool result, 800 tokens written per request and 4,000 allowed. With those sizes the real spending would be about $4.84, because a ceiling must also cover worst cases that almost never happen. Repeated runs and a second adjustment of A are not in the table: with these ceilings, a complete one and its gate would add up to $1.08.
 
 **How a run uses its ceiling**
 
@@ -192,14 +191,19 @@ These figures use provisional ceilings per run: $0.015 for A and $0.035 for B an
 **How the pilot decides**
 
 - The ceiling of A becomes the highest needed ceiling of the three pilot runs, not their final cost. Until slice 3 measures B, the ceiling of B and C is estimated in the proportion of the table, 35 to 15.
-- The plan fits if the table, calculated again with those ceilings, is within the total. With 5 dollars, A may need at most $0.0074; with 10, at most $0.0152.
+- The plan fits if the table, calculated again with those ceilings, is within the total. For that, A may need at most $0.0152.
+- After the pilot, the table is calculated again with the measured data, with the expected spending next to the worst case, and shown to the owner.
 - If a pilot run reaches its $0.050, its needed ceiling is unknown and the plan does not fit.
 - If it does not fit, the first remedy is to make the tools return less data, and the pilot is repeated. If that is not enough, we stop and the owner decides.
 - The first run of B on the development cases is the second check, with its own needed ceilings and the same consequence.
+
+**What protects the money**
+
+- Slice 3 does not start until the owner confirms the expected spending and that the account has enough balance.
 - The ceilings are fixed for good before the held-out run. C always has the same ceiling as B. If more than 5% of the development runs of a variant have to use their last request because of the ceiling, the limit is distorting the result: the ceilings are reviewed for all of them.
-- The money for the held-out run is set aside from the start. No earlier command can use it.
+- Two steps are set aside from the start: the held-out run, and the first version and 2 rounds of B and C. With the table above, that is $8.64. No other command can use this reserve. It is calculated again each time the ceilings change.
 - Each paid command shows its worst case, asks for confirmation, and stops before the ceiling. Parallel specialists share one count.
-- A repeated difficulty gate is paid only with money outside the reserve.
+- If the cases get harder, the new adjustment of A and its gate are paid only with money outside the reserve. If their worst case does not fit there, we stop and the owner decides.
 - Failed and repeated runs count too.
 
 A more capable model is an optional second phase. The owner approves it apart, with its own ceiling.
@@ -235,7 +239,7 @@ Each one works from end to end, has an approved spec, and ends in a pull request
 
 1. **First run:** 3 cases, the judge, A, the ledger, and the pilot.
 2. **Difficulty:** the 12 development cases, the baseline, the adjustment of A, and the gate. At its end, the held-out cases are written and their hash is committed.
-3. **Team:** B and C, with their adjustment.
+3. **Team:** B and C, with their adjustment. It starts only after the owner confirms the spending (section 8).
 4. **Result:** the analysis, the freeze, the held-out run, and the report.
 
 ## 12. Related work
