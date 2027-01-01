@@ -27,7 +27,7 @@ class Environment(dict):
         return super().__getitem__(key)
 
 
-def start(tmp_path, environment=None, interactive=True, typed="pilot", model=None):
+def start(tmp_path, environment=None, interactive=True, typed="pilot", model=None, ask=None):
     """Runs the pilot with everything fake. Returns the clients built, and the environment."""
     environment = Environment({commands.KEY: "fake"} if environment is None else environment)
     built: list[str] = []
@@ -41,7 +41,7 @@ def start(tmp_path, environment=None, interactive=True, typed="pilot", model=Non
         commands.pilot(
             environment=environment,
             interactive=interactive,
-            ask=lambda _: typed,
+            ask=ask or (lambda _: typed),
             make_client=make_client,
             ledger_path=tmp_path / "ledger.jsonl",
             folder=tmp_path / "runs",
@@ -70,13 +70,21 @@ def test_paid_run_guards(tmp_path, change, reason):
 
 
 def test_paid_run_shows_the_worst_case_and_goes_on_after_the_confirmation(tmp_path, capsys):
-    built, _, error = start(tmp_path)
+    shown_before: list[str] = []
+
+    def ask(_):
+        shown_before.append(capsys.readouterr().out)
+        assert not (tmp_path / "runs").exists()
+        return "pilot"
+
+    built, _, error = start(tmp_path, ask=ask)
     shown = capsys.readouterr().out
     assert error is None
     assert built == ["fake"]
-    assert "claude-haiku-5-5" in shown
-    assert "Runs        3, up to $0.050 each" in shown
-    assert "Worst case  $0.15" in shown
+    (announced,) = shown_before
+    assert "claude-haiku-5-5" in announced
+    assert "Runs        3, up to $0.050 each" in announced
+    assert "Worst case  $0.15" in announced
     assert len(list((tmp_path / "runs").iterdir())) == 3
     assert shown.count("needed ceiling") == 3
 

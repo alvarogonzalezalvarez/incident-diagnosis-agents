@@ -6,12 +6,16 @@ import sys
 from dataclasses import replace
 
 import pytest
-from helpers import PERIOD
+from helpers import PERIOD, submit
 
+from incident_lab.agent import Limits
 from incident_lab.cards import CARDS
 from incident_lab.case import COMPONENTS, FAULTS, Answer, Case, Cause
 from incident_lab.generator import SIGNATURES, generate
 from incident_lab.judge import judge
+from incident_lab.model import ScriptedModel
+from incident_lab.money import Ledger
+from incident_lab.runner import run_case
 from incident_lab.site import CAPACITY, MAX_ERROR_PERCENT, MAX_P95_MS, STEP
 from incident_lab.tools import MAX_RESULT_BYTES, READ_TOOLS, run_tool
 
@@ -182,11 +186,20 @@ def test_an_incident_breaks_the_objectives(card):
         assert abs(broken[0] - cause.start) <= STEP
 
 
-def test_constant_answer_does_not_pass():
+def test_constant_answer_does_not_pass(tmp_path):
+    """The whole path: a scripted agent that says the same in every case, and its result."""
     for card in CARDS:
-        causes = tuple(Cause(c.component, c.fault) for c in card.causes)
-        constant = Answer(bool(causes), causes)
-        passed = [name for name, case in CASES.items() if judge(constant, case, set()).correct]
+        passed = []
+        for name, case in CASES.items():
+            constant = submit(*[(c.component, c.fault, []) for c in card.causes])
+            folder = tmp_path / card.name / name
+            with Ledger(tmp_path / "ledger.jsonl") as ledger:
+                result = run_case(
+                    case, lambda _, reply=constant: ScriptedModel([reply]), ledger, Limits(), folder
+                )
+            assert result["outcome"] == "answered"
+            if result["correct"]:
+                passed.append(name)
         assert passed == [card.name]
 
 
