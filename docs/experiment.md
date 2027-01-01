@@ -1,6 +1,6 @@
 # Protocol: one agent or a team to diagnose incidents
 
-Status: draft, waiting for the owner's approval. Written on 2027-01-01, before any code or measurement. Once approved, the body does not change: later changes go in "Changes", with date and reason.
+Status: approved by the owner on 2027-01-01, before any code or measurement. The body does not change: later changes go in "Changes", with date and reason.
 
 ## 1. Question
 

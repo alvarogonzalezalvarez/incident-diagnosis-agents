@@ -1,6 +1,6 @@
 # Slice 1: first complete run
 
-Status: draft, waiting for the owner's approval. Protocol: `docs/experiment.md`.
+Status: approved by the owner on 2027-01-01. Protocol: `docs/experiment.md`.
 
 ## Why
 
