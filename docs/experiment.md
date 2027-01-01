@@ -10,7 +10,7 @@ To diagnose incidents of a high-traffic website, is one agent enough, or does a 
 
 ## 2. Variants
 
-All the variants with a model share the model, effort, read tools, answer format, and description of the site.
+All the variants with a model share the model, effort, read tools, answer format, and description of the site. All of them know their limits, are told what they have left after each step, and keep one last request to answer with what they know (section 8).
 
 - **A, one agent.** It has all the tools and an ordinary spending ceiling.
 - **B, a team.** A coordinator without data tools and three specialists:
@@ -39,20 +39,28 @@ The answer says whether there is an incident and gives zero, one or two causes. 
 
 **Types of fault:**
 
-- `bad_release`: a new version of the software introduced the fault.
-- `bad_config`: a configuration change introduced it.
-- `memory_leak`: memory grows until the process fails.
-- `cpu_saturation`: the CPU is exhausted without extra traffic that explains it.
-- `connection_exhaustion`: a pool or connection limit is used up.
-- `disk_full`: there is no storage left.
-- `network_failure`: two components cannot reach each other.
-- `expired_certificate`: a certificate or credential is no longer valid.
-- `external_outage`: a third party fails.
+| Type | What it is | Component to name | Example |
+| --- | --- | --- | --- |
+| `bad_release` | A new version of the software introduced the fault. | The one that received the version. | A new version of `search` returns errors and `web` shows them: `search`. |
+| `bad_config` | A configuration change introduced it. | The one whose configuration changed. | `cache` stops keeping entries after a change and `database` slows down: `cache`. |
+| `memory_leak` | Memory grows until the process fails. | The one whose memory grows. | `checkout` grows and restarts every hour, and `web` shows errors: `checkout`. |
+| `cpu_saturation` | The CPU is exhausted with normal traffic: each request, or a background task, costs more than before. | The one whose CPU is exhausted. | `catalog` uses all its CPU with the usual traffic: `catalog`. |
+| `traffic_overload` | More traffic arrives than the site supports. | The first one that goes over its stated capacity. | `search` receives three times its capacity and rejects requests: `search`. |
+| `connection_exhaustion` | A pool or connection limit is used up. | The owner of the limit that is used up, not the one that waits at the other side. | The pool of `catalog` towards `database` is full, and `database` has free connections: `catalog`. If `database` reaches its own maximum: `database`. |
+| `disk_full` | There is no storage left. | The one whose storage is full. | `database` cannot write and `checkout` fails: `database`. |
+| `network_failure` | Healthy components cannot reach each other. | The one that all the broken links share. With a single broken link, the one that receives the calls. | `catalog` and `checkout` both lose `database`: `database`. `web` loses `catalog` and `search`: `web`. Only `checkout` loses `queue`: `queue`. |
+| `expired_certificate` | A certificate or credential is no longer valid. | The one that presents it, not the one that rejects it. | `queue` rejects the expired credential of `checkout`: `checkout`. |
+| `external_outage` | A third party fails or does not respond. | The third party, which is always `payment_provider`. | `checkout` gets timeouts only when it calls `payment_provider`: `payment_provider`. |
 
-Two rules remove ambiguity, and every variant reads them:
+More rules remove the remaining ambiguity:
 
 - The component is where the fault starts, not where it is noticed.
 - If a release or a configuration change caused the fault, that is its type, even when the effect looks like another one.
+- Next comes `traffic_overload`: if traffic over the capacity exhausts the CPU or the connections, the type is `traffic_overload`.
+- `payment_provider` is the only third party; the site runs all the other components, `cdn` included. Any failure on its side, or in the link to it, is `external_outage`, because the site cannot see the other end. An expired credential that the site presents to it is still `expired_certificate` of the component that presents it.
+- High traffic is an incident only if it does harm. The description of the site gives the capacity of each component and the objectives for errors and latency. In an expected peak, traffic rises but stays within capacity and the objectives are met: no incident. If a peak goes over capacity and breaks the objectives, it is `traffic_overload`, even if it was announced.
+
+Every variant reads this whole section, table and examples included, in the description of the site.
 
 ## 4. Cases
 
@@ -67,18 +75,26 @@ Two rules remove ambiguity, and every variant reads them:
 
 Each case is a short card: symptom, causes, false leads, noise, and a seed. A deterministic generator turns the card into logs, metrics, pod states, deployments and configuration changes. The same card always gives the same data.
 
+Each type of fault has several signatures in the generator: different ways of showing itself in the data, at least two per type. The card chooses one. At least 12 of the 36 held-out cases use a combination of type, component and signature that no development case has. The validator checks it.
+
 Every line that a tool returns has a stable id. The id says nothing about the cause. The generator marks which ids support each cause, and the agents never see that mark.
 
 **Held-out cases**
 
 - They are written after the difficulty gate passes and before B and C exist.
-- They are written in another session and another folder. That session receives a kit with the card format, the closed lists, the table above and the difficulty settings. It sees no instructions of the agents and no development results.
+- They are written in another session and another folder. That session receives a kit with the card format, the rules of section 3, the table above, the signatures, the combinations already used in development and the difficulty settings. It sees no instructions of the agents and no development results.
 - The owner writes or corrects at least 8.
 - They stay in `~/incident-diagnosis-heldout/`. A SHA-256 over the sorted list of files and their hashes is committed here before slice 3 starts.
 - A validator checks the format of the cards without showing their content.
 - They run once and are published with the report. An interrupted run continues where it stopped and repeats no finished run.
 
-**Difficulty gate.** The final version of A runs the 12 development cases 3 times. If it gets more than 85% right (31 or more of 36), the difficulty settings go up for both sets and the gate is repeated. The held-out cases do not exist yet, so nothing is rewritten.
+**Difficulty gate.** The final version of A runs the 12 development cases 3 times. The held-out cases do not exist yet, so nothing is rewritten.
+
+- **Too easy before adjusting:** if the first version of A gets 11 or 12 of the 12 cases right, the difficulty goes up before any round is spent.
+- **Too easy at the gate:** if A gets more than 85% right (31 or more of 36), the difficulty goes up for both sets.
+- **In both cases the adjustment of A starts again** from its first version, with the same rounds as B and C, and then the gate is repeated. The report lists the discarded rounds too.
+- **Too hard:** if A gets less than 40% right at the gate (14 or fewer of 36), we first review the cases and the tools for mistakes, and then the owner decides how to go on.
+- **Without money outside the reserve** to start again, we stop and the owner decides.
 
 ## 5. Procedure
 
@@ -92,7 +108,8 @@ Every line that a tool returns has a stable id. The id says nothing about the ca
 **What counts as what**
 
 - An infrastructure error is a network failure, a rate limit, or a server error of the provider. It is reported apart and the whole run is repeated in its place, at most 3 times. If it still fails, the experiment stops.
-- Reaching one of our limits before answering counts as wrong: money, calls, rounds, output tokens, or the size of the prompt.
+- When a run cannot afford another step within its limits of money, requests, rounds or size of the prompt, it uses its last request to answer. That answer is judged like any other, and the run is listed as one that reached a limit.
+- If the last request brings no answer, the run is wrong. So is a response cut by the limit of output tokens.
 - A refusal of the model, or an answer that does not fit the format, counts as wrong and is listed apart.
 
 ## 6. Measures
@@ -107,7 +124,7 @@ Every line that a tool returns has a stable id. The id says nothing about the ca
 - cost per run and per correct diagnosis;
 - time from start to answer;
 - tokens by kind, requests and tool calls;
-- runs that reached a limit, refusals, and infrastructure errors;
+- runs that reached a limit, with and without an answer, refusals, and infrastructure errors;
 - all of the above by kind of case, as description only: 6 or 9 cases per kind prove nothing alone.
 
 ## 7. Decision rule
@@ -122,6 +139,8 @@ The score of a variant in a case is the mean of its repetitions. Its main measur
 The interval is a percentile bootstrap: 10,000 resamples of whole cases, with a fixed seed and the same rival in all of them.
 
 Otherwise we recommend one agent, because it is simpler to operate. If the interval includes zero, the report says "we could not show a difference", never "they are equal".
+
+Next to its conclusion, whatever it is, the report repeats this limit: every prompt stayed under 100,000 tokens, so the result says nothing about incidents that overflow one context, where a team could have an advantage.
 
 The differences B − A, B − C and C − A are also reported with their intervals, as description.
 
@@ -153,19 +172,33 @@ The same 72 runs per variant as 24 cases with 3 repetitions detected 20 points 5
 
 | Step | Runs | Worst case |
 | --- | --- | --- |
-| Pilot: 3 cases with A, up to $0.030 each | 3 | $0.09 |
-| First version and 2 rounds of A, B and C | 108 | $1.48 |
-| Difficulty gate with A | 36 | $0.32 |
-| Held-out cases | 216 | $2.95 |
-| **Total** | **363** | **$4.84** |
+| Pilot: 3 cases with A, up to $0.050 each | 3 | $0.15 |
+| First version and 2 rounds of A, B and C | 108 | $3.06 |
+| Difficulty gate with A | 36 | $0.54 |
+| Held-out cases | 216 | $6.12 |
+| **Total** | **363** | **$9.87** |
 
-These figures use provisional ceilings per run: $0.009 for A and $0.016 for B and for C. About $0.16 is left for repeated runs.
+**Open decision: this does not fit in 5 dollars.** The owner chooses a way out before approving the protocol.
 
-- **The pilot decides whether the plan fits.** It fits if no pilot run costs more than $0.009. If one does, the first remedy is to make the tools return less data, and the pilot is repeated. If that is not enough, we stop and the owner decides.
-- The cost of B is not known until slice 3. Its first run on the development cases is the second check, with the same consequence.
-- The ceilings are fixed for good before the held-out run. C always has the same ceiling as B. If more than 5% of the development runs of a variant hit its ceiling, the limit is distorting the result: the ceilings are reviewed for all of them.
+These figures use provisional ceilings per run: $0.015 for A and $0.035 for B and for C. They come from a calculation with assumed sizes: about 8 requests per agent, 2,000 tokens per tool result, 800 tokens written per request and 4,000 allowed. With those sizes the real spending would be about $4.84, because a ceiling must also cover worst cases that almost never happen. Repeated runs and a second adjustment of A are not in the table.
+
+**How a run uses its ceiling**
+
+- The worst case of a request is its whole prompt at the price of a cache write, as if nothing were cached, plus all the output tokens it may write.
+- Before each request, the program adds what the run has spent, the worst case of that request, and the worst case of the last request that would follow it. If the sum is over the ceiling, the run sends its last request instead, and the agent must answer with what it knows.
+- In B the last request of the coordinator is set aside first. Each specialist receives a share of the rest and keeps a last request of its own to return its findings.
+- The **needed ceiling** of a run is the highest value of that sum during the run. It is higher than the final cost. Every run records both.
+
+**How the pilot decides**
+
+- The ceiling of A becomes the highest needed ceiling of the three pilot runs, not their final cost. Until slice 3 measures B, the ceiling of B and C is estimated in the proportion of the table, 35 to 15.
+- The plan fits if the table, calculated again with those ceilings, is within the total. With 5 dollars, A may need at most $0.0074; with 10, at most $0.0152.
+- If a pilot run reaches its $0.050, its needed ceiling is unknown and the plan does not fit.
+- If it does not fit, the first remedy is to make the tools return less data, and the pilot is repeated. If that is not enough, we stop and the owner decides.
+- The first run of B on the development cases is the second check, with its own needed ceilings and the same consequence.
+- The ceilings are fixed for good before the held-out run. C always has the same ceiling as B. If more than 5% of the development runs of a variant have to use their last request because of the ceiling, the limit is distorting the result: the ceilings are reviewed for all of them.
 - The money for the held-out run is set aside from the start. No earlier command can use it.
-- Each paid command shows its worst case, asks for confirmation, and stops before the ceiling. Before each request, the program checks that the worst case of that request fits in what is left. Parallel specialists share one count.
+- Each paid command shows its worst case, asks for confirmation, and stops before the ceiling. Parallel specialists share one count.
 - A repeated difficulty gate is paid only with money outside the reserve.
 - Failed and repeated runs count too.
 
@@ -177,7 +210,7 @@ The report gives the exact model, effort, prices and dates, and what each varian
 
 - **One small model.** In [2], teams beat the best single agent only on older or weaker models. A win of B with Haiku 5.5 would not show that teams help a more capable model, and a loss would not show that they never help.
 - **Small contexts.** The budget keeps prompts under 100,000 tokens. An advantage of teams when one context overflows would not appear here.
-- **Synthetic data.** The cases are cleaner than real incidents, and both sets share the fault patterns of one generator. The result speaks about this simulated site.
+- **Synthetic data.** The cases are cleaner than real incidents, and all the signatures come from one generator, although the held-out cases include combinations that development never showed. The result speaks about this simulated site.
 - **Diagnosis, not recovery.** A right diagnosis and a real recovery do not always coincide [3].
 - **One design of team.** The result is about a split by data source, with these instructions.
 - **The owner is not blind.** The owner writes some held-out cases and later approves the instructions of B and C. The hash proves that the cases did not change, not that nobody remembered them.
