@@ -52,6 +52,20 @@ def test_agent_loop(tmp_path):
     assert verdict.evidence_right
 
 
+def test_the_run_goes_on_after_a_wrong_argument(tmp_path):
+    name, arguments = logs("catalog")
+    wrong = tools((name, arguments | {"start": "noon"}), ("restart_pod", {}), metrics("catalog"))
+    model = Recorder([wrong, submit(("catalog", "memory_leak", []))])
+    with Ledger(tmp_path / "ledger.jsonl") as ledger:
+        run = diagnose(CASE, model, ledger)
+    results = model.requests[1]["messages"][3]["content"]
+    assert [block["is_error"] for block in results] == [True, True, False]
+    assert "`start` must be a time like 11:30, not 'noon'" in results[0]["content"]
+    assert "no tool called 'restart_pod'" in results[1]["content"]
+    assert run.outcome == "answered"
+    assert judge(run.answer, CASE, run.seen).correct
+
+
 def test_fault_rules_reach_the_agent(tmp_path):
     model = Recorder([submit()])
     with Ledger(tmp_path / "ledger.jsonl") as ledger:
