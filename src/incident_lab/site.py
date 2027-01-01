@@ -41,10 +41,10 @@ MAX_P95_MS = 800
 
 
 def clock(minute: int) -> str:
-    """`10:05` today, or `D-3 10:05` three days ago."""
+    """`10:05` today, or `-3d 10:05` three days ago."""
     days, rest = divmod(minute, 24 * 60)
     time = f"{rest // 60:02}:{rest % 60:02}"
-    return f"D{days} {time}" if days else time
+    return f"{days}d {time}" if days else time
 
 
 @cache
@@ -79,7 +79,7 @@ Capacity of each component:
 Objectives, measured at `web`: at most {MAX_ERROR_PERCENT:g}% of errors, and a p95 latency of at \
 most {MAX_P95_MS} ms.
 
-The data covers today from {clock(START)} to {clock(END)}, and it is now {clock(END)}. `D-3` means \
+The data covers today from {clock(START)} to {clock(END)}, and it is now {clock(END)}. `-3d` means \
 three days ago. In the metrics, `connections` is the used part of the connection limit of that \
 component, and `disk` is the used part of its storage.
 
