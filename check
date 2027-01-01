@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# ./check fast: format, lint, types and the fast tests. ./check all: everything, as in CI.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+case "${1:-}" in
+  fast) tests=(-m "not slow") ;;
+  all) tests=() ;;
+  *) echo "usage: ./check fast|all" >&2; exit 2 ;;
+esac
+
+uv run --locked --quiet ruff format --check
+uv run --locked --quiet ruff check
+uv run --locked --quiet ty check
+uv run --locked --quiet pytest -q "${tests[@]}"
