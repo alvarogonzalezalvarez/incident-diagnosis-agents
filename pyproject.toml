@@ -36,5 +36,9 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "--strict-markers"
 markers = ["slow: left out of ./check fast"]
+
+[tool.ty.environment]
+extra-paths = ["tests"]
